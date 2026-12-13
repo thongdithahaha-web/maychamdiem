@@ -1,0 +1,230 @@
+{
+  "entities": {
+    "Exam": {
+      "title": "Exam",
+      "description": "A multiple-choice exam configuration and answer key conforming to the 2025 Vietnamese THPTQG answer sheet (Parts I, II, and III).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the teacher/owner."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Exam title (e.g., Thi thử Toán THPT 2025)."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Subject name."
+        },
+        "examCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12,
+          "pattern": "^[0-9A-Za-z_\\-]+$",
+          "description": "4-digit exam code (Mã đề thi)."
+        },
+        "preset": {
+          "type": "string",
+          "enum": ["toan10_dn", "toan10_hk", "ly10_dn", "ly10_full", "hoa10_dn", "hoa10_full", "custom"],
+          "description": "Grade 10 Đà Nẵng (Toán, Vật lý, Hóa học) exam structure preset."
+        },
+        "part1Count": {
+          "type": "integer",
+          "description": "Number of Part I multiple-choice questions (0-40)."
+        },
+        "part2Count": {
+          "type": "integer",
+          "description": "Number of Part II true/false questions (0-8)."
+        },
+        "part3Count": {
+          "type": "integer",
+          "description": "Number of Part III short-answer questions (0-6)."
+        },
+        "part1PointEach": {
+          "type": "number",
+          "description": "Points awarded per correct Part I question."
+        },
+        "part2MaxPerQ": {
+          "type": "number",
+          "description": "Maximum points per Part II question (uses official 2025 tiered 10%/25%/50%/100% scale)."
+        },
+        "part3PointEach": {
+          "type": "number",
+          "description": "Points awarded per correct Part III question."
+        },
+        "part1Key": {
+          "type": "array",
+          "description": "Ordered list of Part I correct answers (A, B, C, D or empty string), max 40 items."
+        },
+        "part2Key": {
+          "type": "array",
+          "description": "Ordered list of Part II 4-char strings (e.g. 'DSDS'), max 8 items."
+        },
+        "part3Key": {
+          "type": "array",
+          "description": "Ordered list of Part III numeric answer strings (e.g. '-1,5'), max 6 items."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of exam creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest exam update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "subject",
+        "examCode",
+        "preset",
+        "part1Count",
+        "part2Count",
+        "part3Count",
+        "part1PointEach",
+        "part2MaxPerQ",
+        "part3PointEach",
+        "part1Key",
+        "part2Key",
+        "part3Key",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "A graded student answer sheet linked to an exam.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the grader."
+        },
+        "examId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document ID of the associated Exam."
+        },
+        "examTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Snapshot of the exam title."
+        },
+        "examCode": {
+          "type": "string",
+          "maxLength": 12,
+          "description": "Detected 4-digit exam code (Mã đề)."
+        },
+        "studentId": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "Detected 8-digit student ID (Số báo danh)."
+        },
+        "studentName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Optional student name."
+        },
+        "engine": {
+          "type": "string",
+          "enum": ["local-omr", "gemini-vision", "manual"],
+          "description": "Grading engine used."
+        },
+        "totalScore": {
+          "type": "number",
+          "description": "Computed total score."
+        },
+        "maxScore": {
+          "type": "number",
+          "description": "Maximum possible score for the exam."
+        },
+        "part1Score": {
+          "type": "number",
+          "description": "Part I score."
+        },
+        "part2Score": {
+          "type": "number",
+          "description": "Part II score."
+        },
+        "part3Score": {
+          "type": "number",
+          "description": "Part III score."
+        },
+        "part1Answers": {
+          "type": "array",
+          "description": "Detected Part I answers (max 40)."
+        },
+        "part2Answers": {
+          "type": "array",
+          "description": "Detected Part II 4-char answer strings (max 8)."
+        },
+        "part3Answers": {
+          "type": "array",
+          "description": "Detected Part III short answers (max 6)."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "Detection confidence percentage (0-100)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of grading."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last manual verification."
+        }
+      },
+      "required": [
+        "ownerId",
+        "examId",
+        "examTitle",
+        "examCode",
+        "studentId",
+        "studentName",
+        "engine",
+        "totalScore",
+        "maxScore",
+        "part1Score",
+        "part2Score",
+        "part3Score",
+        "part1Answers",
+        "part2Answers",
+        "part3Answers",
+        "confidence",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/exams/{examId}": {
+      "schema": {
+        "$ref": "#/entities/Exam"
+      },
+      "description": "Teacher-owned exam templates and answer keys."
+    },
+    "/submissions/{submissionId}": {
+      "schema": {
+        "$ref": "#/entities/Submission"
+      },
+      "description": "Teacher-owned graded student OMR answer sheets linked to an exam."
+    }
+  }
+}

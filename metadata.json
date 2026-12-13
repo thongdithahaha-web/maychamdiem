@@ -1,0 +1,6 @@
+{
+  "name": "ChấmNhanh 2025 — Máy Chấm Trắc Nghiệm THPT",
+  "description": "Máy chấm phiếu trả lời trắc nghiệm chuẩn THPT 2025 (Phần I, II Đúng/Sai, III Trả lời ngắn) bằng camera điện thoại, hình ảnh, AI Vision và hệ thống mã QR đáp án & phiếu điểm.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

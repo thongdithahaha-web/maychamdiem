@@ -1,0 +1,165 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net — default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStringArray(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // --- Validation Blueprints (Synchronized with firebase-blueprint.json) ---
+    function isValidExam(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'subject', 'examCode', 'preset',
+          'part1Count', 'part2Count', 'part3Count',
+          'part1PointEach', 'part2MaxPerQ', 'part3PointEach',
+          'part1Key', 'part2Key', 'part3Key', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'subject', 'examCode', 'preset',
+          'part1Count', 'part2Count', 'part3Count',
+          'part1PointEach', 'part2MaxPerQ', 'part3PointEach',
+          'part1Key', 'part2Key', 'part3Key', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 64
+        && data.examCode is string && data.examCode.size() >= 1 && data.examCode.size() <= 12 && data.examCode.matches('^[0-9A-Za-z_\\-]+$')
+        && data.preset is string && data.preset in ['toan10_dn', 'toan10_hk', 'ly10_dn', 'ly10_full', 'hoa10_dn', 'hoa10_full', 'custom']
+        && data.part1Count is int && data.part1Count >= 0 && data.part1Count <= 40
+        && data.part2Count is int && data.part2Count >= 0 && data.part2Count <= 8
+        && data.part3Count is int && data.part3Count >= 0 && data.part3Count <= 6
+        && data.part1PointEach is number && data.part1PointEach >= 0 && data.part1PointEach <= 10
+        && data.part2MaxPerQ is number && data.part2MaxPerQ >= 0 && data.part2MaxPerQ <= 10
+        && data.part3PointEach is number && data.part3PointEach >= 0 && data.part3PointEach <= 10
+        && isValidStringArray(data.part1Key, 40)
+        && isValidStringArray(data.part2Key, 8)
+        && isValidStringArray(data.part3Key, 6)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+          'ownerId', 'examId', 'examTitle', 'examCode', 'studentId', 'studentName',
+          'engine', 'totalScore', 'maxScore', 'part1Score', 'part2Score', 'part3Score',
+          'part1Answers', 'part2Answers', 'part3Answers', 'confidence', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'examId', 'examTitle', 'examCode', 'studentId', 'studentName',
+          'engine', 'totalScore', 'maxScore', 'part1Score', 'part2Score', 'part3Score',
+          'part1Answers', 'part2Answers', 'part3Answers', 'confidence', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.examId)
+        && data.examTitle is string && data.examTitle.size() >= 1 && data.examTitle.size() <= 160
+        && data.examCode is string && data.examCode.size() <= 12
+        && data.studentId is string && data.studentId.size() <= 16
+        && data.studentName is string && data.studentName.size() <= 100
+        && data.engine is string && data.engine in ['local-omr', 'gemini-vision', 'manual']
+        && data.totalScore is number && data.totalScore >= 0 && data.totalScore <= 100
+        && data.maxScore is number && data.maxScore >= 0 && data.maxScore <= 100
+        && data.part1Score is number && data.part1Score >= 0 && data.part1Score <= 100
+        && data.part2Score is number && data.part2Score >= 0 && data.part2Score <= 100
+        && data.part3Score is number && data.part3Score >= 0 && data.part3Score <= 100
+        && isValidStringArray(data.part1Answers, 40)
+        && isValidStringArray(data.part2Answers, 8)
+        && isValidStringArray(data.part3Answers, 6)
+        && data.confidence is number && data.confidence >= 0 && data.confidence <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /exams/{examId} ---
+    match /exams/{examId} {
+      allow get: if isSignedIn() && isValidId(examId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(examId)
+        && isValidExam(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(examId)
+        && isValidExam(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Edit Exam Configuration & Answer Key
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'subject', 'examCode', 'preset',
+            'part1Count', 'part2Count', 'part3Count',
+            'part1PointEach', 'part2MaxPerQ', 'part3PointEach',
+            'part1Key', 'part2Key', 'part3Key', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(examId) && existing().ownerId == request.auth.uid;
+    }
+
+    // --- Collection: /submissions/{submissionId} ---
+    match /submissions/{submissionId} {
+      allow get: if isSignedIn() && isValidId(submissionId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/exams/$(incoming().examId))
+        && get(/databases/$(database)/documents/exams/$(incoming().examId)).data.ownerId == request.auth.uid;
+
+      allow update: if isVerifiedUser()
+        && isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().examId == existing().examId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Manual Verification / Re-grade Override
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'studentId', 'studentName', 'examCode',
+            'totalScore', 'maxScore', 'part1Score', 'part2Score', 'part3Score',
+            'part1Answers', 'part2Answers', 'part3Answers',
+            'confidence', 'engine', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(submissionId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}
